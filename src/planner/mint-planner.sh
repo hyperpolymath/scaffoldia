@@ -135,13 +135,20 @@ declare -A IN_SPINE=()
 while IFS= read -r -d '' p; do IN_SPINE["$p"]=1; done < "$WORK/spine-paths"
 
 mkdir -p "$WORK/blobs/sha256"
+FILES=()
 for p in "${PATHS[@]}"; do
     [ -e "$T/$p" ] || [ -L "$T/$p" ] || continue           # removed by the mint
     if [ -L "$T/$p" ] || [ ! -f "$T/$p" ]; then
         refuse MALFORMED "the mint produced '$p', which is not a regular file; plan v0.1 cannot express it"
     fi
     case "$p" in *[[:cntrl:]]*) refuse PATH_UNSAFE "the mint produced a path with a control character" ;; esac
-    h="$(sha256sum < "$T/$p")"; h="${h%% *}"
+    FILES+=("$p")
+done
+[ "${#FILES[@]}" -gt 0 ] || { echo "mint-planner: the mint produced no files" >&2; exit 1; }
+# One hashing process for all files; -z keeps every path literal.
+(cd "$T" && printf '%s\0' "${FILES[@]}" | xargs -0 sha256sum -z --) > "$WORK/sums"
+while IFS= read -r -d '' line; do
+    h="${line%% *}"; p="${line#*  }"
     [ -e "$WORK/blobs/sha256/$h" ] || cp -- "$T/$p" "$WORK/blobs/sha256/$h"
     mode=644; [ ! -x "$T/$p" ] || mode=755
     # Provenance: the overlay file, the spine file, or the recipe that wrote it.
@@ -150,8 +157,8 @@ for p in "${PATHS[@]}"; do
         [ -z "${IN_SPINE[$c]:-}" ] || { src="$c"; break; }
     done
     printf '%s\t%s\t%s\t%s\n' "$h" "$mode" "$src" "$p"
-done > "$WORK/ops.tsv"
-[ -s "$WORK/ops.tsv" ] || { echo "mint-planner: the mint produced no files" >&2; exit 1; }
+done < "$WORK/sums" > "$WORK/ops.tsv"
+[ "$(wc -l < "$WORK/ops.tsv")" -eq "${#FILES[@]}" ] || { echo "mint-planner: not every file was hashed" >&2; exit 1; }
 
 jq -cRnS --arg repo "$SLUG" --arg rev "$PIN" '
     {holes: [], inputs: [{name: "spine", repo: $repo, rev: $rev}], plan_version: "0.1",

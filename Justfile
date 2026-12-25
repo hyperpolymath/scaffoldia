@@ -121,9 +121,10 @@ clean-all: clean
 # ═══════════════════════════════════════════════════════════════════════════════
 
 # Run the tests that gate this repository: the conformance suite at L0
-# (the CI check `Conformance L0`). The inherited Idris2/Zig seam is not
+# (the CI check `Conformance L0`), then real generation from the spine
+# (compose-test; not in CI yet). The inherited Idris2/Zig seam is not
 # covered; see test-verbose, test-smoke and docs/status/ROADMAP.adoc (P0).
-test: conformance
+test: conformance compose-test
 
 # Run tests with verbose output
 test-verbose:
@@ -669,6 +670,12 @@ import? "build/just/proofs.just"
 # ═══════════════════════════════════════════════════════════════════════════════
 
 import? "build/just/conformance.just"
+
+# ═══════════════════════════════════════════════════════════════════════════════
+# COMPOSE — generate a repository from the RSR spine; see build/just/compose.just
+# ═══════════════════════════════════════════════════════════════════════════════
+
+import? "build/just/compose.just"
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # SESSION MANAGEMENT (THIN BINDINGS TO CENTRAL STANDARDS)
