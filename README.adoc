@@ -15,12 +15,13 @@ repositories, and retrofits existing ones.
 
 [NOTE]
 ====
-*Status: design phase; composition and retrofit are not implemented.* The
-inherited RSR governance, CI and Idris2/Zig interface scaffold are not a
-working repository designer. The present architecture and blockers are tracked
-in `docs/architecture/TOPOLOGY.adoc`, `docs/status/ROADMAP.adoc`, and
-`.machine_readable/descriptiles/STATE.a2ml`. The composer design is a
-*proposal*, not an accepted engine decision (ADR-0002).
+*Status: generating a repository works, locally. Retrofit does not exist.*
+`just compose` turns a pinned commit of `rsr-template-repo`, one of its
+archetypes and a set of answers into a new repository, by running the spine's
+own mint and handing the result to the plan kernel as a checked plan. See
+<<generate>> for the command and <<limits>> for what is missing. The
+architecture and blockers are tracked in `docs/architecture/TOPOLOGY.adoc` and
+`docs/status/ROADMAP.adoc`; the engine choice is recorded in ADR-0002.
 ====
 
 == What this is
@@ -52,6 +53,51 @@ artifacts until scaffoldia itself takes over ("cut-off day").
 just                     # lists all phases (build, test, validate, audit, ...)
 just validate            # structure + metadata checks (RSR shape)
 ----
+
+[#generate]
+=== Generate a repository
+
+[source,bash]
+----
+cp examples/requests/rust-cli.deed my-tool.deed   # edit the answers
+just compose my-tool.deed ../rsr-template-repo ../my-tool
+----
+
+The three arguments are the request, the spine (a checkout or a git URL) and
+the target, which must not exist or must be empty. Needs git, jq, cargo, rustc,
+just >= 1.42, nickel, mikefarah yq and bun.
+
+The request is a deed holding two of the spine's own clauses: `(provenance)`
+names the spine and its full commit id, `(mint-answers)` names the archetype and
+the answers. The spine writes both clauses into every repository it mints, so
+*the deed of a generated repository is itself a request*: composing from it
+gives the same repository again. There is no Scaffoldia-specific input format.
+
+Two programs do the work, joined only by the plan format of
+`verification/conformance/README.adoc`:
+
+* `src/planner/mint-planner.sh` runs the pinned commit's own `repo-init` in a
+  scratch directory and describes the result as a plan. `SCAFFOLDIA_PLANNER`
+  names a replacement.
+* `src/kernel/` checks the plan and writes the files, or refuses and writes
+  nothing. The plan and receipt are left beside the target as
+  `<target>.plan.json` and `<target>.receipt.json`.
+
+An unknown archetype, a missing or misspelt answer, a pin that is not a full
+commit id, or a missing tool is refused before anything is written.
+
+[#limits]
+=== What does not work yet
+
+* *Retrofit*: nothing changes an existing repository.
+* *Features*: the spine defines no feature contract, so a request that names
+  features is refused.
+* *Archetypes*: the spine's own, one per repository. `julia-library` and
+  `rust-cli` are tested here; `docs` is not.
+* *Templates*: the output is a repository, not a new template. Regenerating the
+  `rsr-*-template-repo` family is not implemented.
+* *Forge setup*: no git repository is created and no forge is contacted.
+* *CI*: `just compose-test` runs locally, not yet as a CI check.
 
 == What the substrate provides
 

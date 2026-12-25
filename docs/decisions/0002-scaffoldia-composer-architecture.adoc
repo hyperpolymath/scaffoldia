@@ -3,7 +3,8 @@
 :toc:
 :sectnums:
 
-*Status:* Proposed — requires review against live standards and spine.
+*Status:* Engine for minting accepted by merging the change that adds "Mint engine
+adopted" below; the rest (retrofit, features, sustain) stays proposed.
 *Date:* 2026-11-15
 *Scope:* Compose and retrofit from the first usable vertical slice; not
 a commitment to any implementation language or binary ABI today.
@@ -133,9 +134,42 @@ must include bad pin, unknown capability, path traversal, conflicting
 lock entry, missing toolchain and non-idempotent application attempt.
 No M0 assertion until those tests pass on the PR head.
 
+== Mint engine adopted (2026-12-25)
+
+The mint planner is `src/planner/mint-planner.sh`: shell that runs the pinned
+spine's own `scripts/replay-mint.sh` (and so its `repo-init`) in a scratch
+directory, then describes the resulting tree as a plan v0.1. The Rust kernel of
+ADR-0003 checks and applies that plan.
+
+*Why this one.* It works today, it is the smallest, and it cannot disagree with
+the spine about what a mint is, because it is the spine's mint. It adds no
+schema: the request is the spine's `(provenance)` and `(mint-answers)` clauses.
+
+*What it departs from.* Two things, both on purpose:
+
+* The selection gate above asks for equal-scope spikes of every candidate first.
+  They have not been run. The more elegant long-term option is still a native
+  planner that reads the deeds, overlays, prune lists and lock fragments itself
+  and can explain each file; that is a rewrite of a 2,200-line recipe, and it now
+  has a reference output to be compared with.
+* ADR-0003 says nothing in Scaffoldia depends on the spine's mint scripts. The
+  planner now does, at the pinned commit. The kernel, the plan format and the
+  conformance suite still do not.
+
+*How it is replaced.* `SCAFFOLDIA_PLANNER` names any program with the suite's
+planner command line. A replacement is acceptable when it produces the same tree
+for the same request.
+
+*Known deviation from the spine's output.* At the pinned commit the mint writes both
+`docs/ARCHITECTURE.adoc` and `docs/architecture.adoc`, which cannot both exist on
+a case-insensitive filesystem, and the kernel refuses the plan. The planner drops
+the first (a generic page) by exact name from `src/planner/case-collisions.tsv`
+and declares it in the generated deed's `(variant (paths :removed))`. The fix
+belongs in the spine; the line goes when the spine stops shipping the pair.
+
 == Decision follow-up
 
-This ADR is *proposed*. Next scoped PR: implement read-only source/contract
+Everything but the mint engine is still *proposed*. Next: native source/contract
 resolution and compare Haskell/Nickel reuse against a minimal Rust planning
 spike, without modifying live repositories. No release, merge or promotion
 is implied by accepting this document.

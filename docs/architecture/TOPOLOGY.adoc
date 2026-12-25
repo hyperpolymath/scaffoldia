@@ -7,7 +7,8 @@
 
 Inspection base: `hyperpolymath/scaffoldia` main commit
 `84e13a6e8b41e12026f2a5cbbd97fb91fc3fa849`.
-This describes observed source, not a completed runtime.
+This describes observed source, not a completed runtime. The component table below
+was updated 2026-12-25 for the mint planner and kernel.
 `.machine_readable/descriptiles/STATE.a2ml` records 5% completion and design phase.
 
 == Ownership boundaries
@@ -29,18 +30,20 @@ and the spine's accepted ADR-0002/0003. The upstream ADRs were amended
 superseded by `*_chora.deed` clauses and archetype `*_praxis.deed`.
 Scaffoldia consumes these schemas; it does not fork their definitions.
 
-== Present repository components (not a composer)
+== Present repository components
 
 [cols="2,3,2",options="header"]
 |===
 | Path | Present code/data | Status
 
-| `src/core`, `src/contracts`, `src/bridges`, `src/definitions`, `src/errors` | AI manifests/READMEs only | No composition engine
+| `src/planner/mint-planner.sh`, `scripts/compose.sh` | Mint planner over the pinned spine's own mint; planner-then-kernel driver | Generates repositories locally (ADR-0002, "Mint engine adopted"); no retrofit, no features
+| `src/kernel/` | Rust plan kernel (ADR-0003) | Checks and applies plans; passes `L0`
+| `src/core`, `src/contracts`, `src/bridges`, `src/definitions`, `src/errors` | AI manifests/READMEs only | Empty
 | `machine-readable-design/harvested-registry` | Seven legacy Nickel registry inputs | Data only; not live packs
 | `src/interface/Abi/` | Generic Idris2 foreign declarations and type/layout model | Not matched to Zig exports
 | `src/interface/ffi/` | Zig exported scaffold functions and unit/integration tests | No composer operations; Zig-side tests only
 | `verification/proofs/` | Example/skeleton proof artifacts | No linked composer assurance
-| `tests/` | Conformance and workflow tests; inherited E2E harness (not run by CI), aspect tests | No actual mint/retrofit acceptance test
+| `tests/` | Conformance and workflow tests; inherited E2E harness (not run by CI), aspect tests | `compose_test.sh` generates two archetypes (local, not CI); no retrofit test
 | `.github/workflows/` | 25 YAML workflows, actions.lock | Multiple pre-existing CI failures
 | `.machine_readable/`, `build/`, `Justfile` | RSR substrate and task recipes | Some checks refer to removed/moved paths
 |===

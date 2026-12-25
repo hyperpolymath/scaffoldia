@@ -3,12 +3,35 @@
 :toc:
 :sectnums:
 
-== Current status (2026-11-15)
+== Current status (2026-12-25)
 
-Design phase, CRG X (unproven composer). The RSR repository substrate is
-substantial; composer, mint planner, retrofit planner and template-sync loop
-are not implemented. No release or completion claim follows from inherited
-Zig tests or passing isolated workflows.
+Generating a repository works locally: `just compose` takes a pinned spine
+commit, one spine archetype and the answers, and writes a repository through a
+checked plan. Retrofit, features, template regeneration and a CI check for
+generation are not implemented. The generation evidence is in <<compose-evidence>>.
+Design phase otherwise, CRG X. No release claim follows.
+
+[#compose-evidence]
+== Generation from the spine (2026-12-25)
+
+* [x] Generate from `rsr-template-repo` at a pinned commit, one archetype and
+  recorded answers: `just compose REQUEST SPINE OUT` (ADR-0002, "Mint engine
+  adopted").
+* [x] `just compose-test`, part of `just test`: 25 assertions passed, 0 failed, 1 not
+  run (local, spine `b5da336`). `julia-library` (649 files) and `rust-cli` (646)
+  were each generated twice with identical trees and plans, and pass the spine's
+  placeholder, root-shape, identity and mint-drift checks; `cargo test` passes in
+  the Rust one.
+* [ ] The `julia-library` output's own `Pkg.test()` (needs julia; the test
+  reports it as not run without it).
+* [ ] The `docs` archetype through `just compose`.
+* [ ] Run `just compose-test` in CI. It needs just, nickel, yq and bun installed
+  and several minutes.
+* [ ] Fix the `docs/ARCHITECTURE.adoc` / `docs/architecture.adoc` case collision in
+  the spine, then remove its line from `src/planner/case-collisions.tsv`.
+* [ ] A feature contract in the spine; until then features are refused.
+* [ ] Regenerate a variant template (output that can itself be minted).
+* [ ] Retrofit: not started.
 
 == P0 — Corrective architecture/contract reconciliation
 

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: MPL-2.0
+# Paths the spine's mint writes that differ only in letter case, so they cannot
+# both exist on a case-insensitive filesystem; the kernel refuses such a plan
+# (PATH_COLLISION). One pair per line: the path to drop, a tab, the path kept.
+# mint-planner.sh applies a pair only when both paths are present, and records the
+# drop in the generated deed's (variant (paths :removed)). A collision not listed
+# here is still refused. Remove a line when the spine stops shipping the pair.
+#
+# docs/ARCHITECTURE.adoc is a generic page in the spine; docs/architecture.adoc is
+# the per-project page the mint seeds from build/docs-seed/.
+docs/ARCHITECTURE.adoc	docs/architecture.adoc
