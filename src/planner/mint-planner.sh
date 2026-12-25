@@ -25,6 +25,7 @@
 # output. Exit 2: usage. Exit 1: the mint itself failed (its log on stderr).
 set -euo pipefail
 export LC_ALL=C
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR GIT_INDEX_FILE GIT_OBJECT_DIRECTORY \
       GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_PREFIX GIT_NAMESPACE
 
@@ -106,9 +107,28 @@ done
 bash "$WORK/replay-mint.sh" "$SPINE" "$PIN" "$WORK/tree" --answers-from "$REQUEST" >&2 \
     || { echo "mint-planner: the spine's mint failed (above); nothing was planned" >&2; exit 1; }
 
+# ── Case collisions the spine ships ─────────────────────────────────────────
+# Dropped by exact, listed name and declared in the deed, never silently. The
+# drift gate reads the declaration, and a request made from that deed drops the
+# same path again.
+T="$WORK/tree"
+while IFS=$'\t' read -r drop keep; do
+    case "$drop" in ''|'#'*) continue ;; esac
+    { [ -f "$T/$drop" ] && [ -f "$T/$keep" ]; } || continue
+    [ ! "$T/$drop" -ef "$T/$keep" ] || continue            # one file: this filesystem already folded them
+    deed="$(bash "$WORK/deed-field.sh" --find "$T")"
+    paths="$(bash "$T/scripts/deed-clause.sh" get "$deed" variant/paths)"
+    [[ "$paths" == *":removed ("* ]] \
+        || { echo "mint-planner: the deed's (variant (paths …)) has no :removed list to declare $drop in" >&2; exit 1; }
+    sep=" "; [[ "$paths" != *":removed ()"* ]] || sep=""
+    printf '%s\n' "${paths/":removed ("/":removed (\"$drop\"$sep"}" \
+        | bash "$T/scripts/deed-clause.sh" replace "$deed" variant/paths -
+    rm -f -- "$T/$drop"
+    echo "mint-planner: dropped $drop (collides with $keep by case); declared in the deed" >&2
+done < "$HERE/case-collisions.tsv"
+
 # ── The minted tree, described as a plan ────────────────────────────────────
 # What belongs to the repository: tracked, or untracked and not ignored.
-T="$WORK/tree"
 mapfile -d '' -t PATHS < <(git -C "$T" ls-files -z --cached --others --exclude-standard | sort -zu)
 git -C "$SPINE" ls-tree -r -z --name-only "$PIN" > "$WORK/spine-paths"
 declare -A IN_SPINE=()
