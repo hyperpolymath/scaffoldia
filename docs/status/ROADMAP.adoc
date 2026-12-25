@@ -17,7 +17,11 @@ Design phase otherwise, CRG X. No release claim follows.
 * [x] Generate from `rsr-template-repo` at a pinned commit, one archetype and
   recorded answers: `just compose REQUEST SPINE OUT` (ADR-0002, "Mint engine
   adopted").
-* [ ] `just compose-test`, part of `just test`: full run result to be recorded.
+* [x] `just compose-test`, part of `just test`: 25 assertions passed, 0 failed, 1 not
+  run (local, spine `b5da336`). `julia-library` (649 files) and `rust-cli` (646)
+  were each generated twice with identical trees and plans, and pass the spine's
+  placeholder, root-shape, identity and mint-drift checks; `cargo test` passes in
+  the Rust one.
 * [ ] The `julia-library` output's own `Pkg.test()` (needs julia; the test
   reports it as not run without it).
 * [ ] The `docs` archetype through `just compose`.
