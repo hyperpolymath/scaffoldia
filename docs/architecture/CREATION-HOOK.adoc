@@ -1,0 +1,76 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
+= Creation hook and approved-pin resolver (slice 1)
+:toc:
+
+== Problem
+
+`just compose` faithfully uses whatever spine commit a request deed pins.
+That reproducibility is correct, but it means a stale pin silently produces a
+stale repository, and repositories created by copying the GitHub template
+never run the spine's mint at all. Creation therefore needs a resolver that
+selects the *current approved* pins, and a hook that runs Scaffoldia instead
+of copying a template.
+
+== Slice 1 (this change)
+
+* `config/approved-pins.json` — the approved-pin registry. It ships as
+  `candidate`, with the spine and standards default-branch commits observed
+  on 2026-12-28 recorded as candidates only. They become usable only when an
+  operator sets `status` to `approved` and records `approved_by`,
+  `approved_at` and `expires_at`. Until then the resolver refuses, by design.
+* `scripts/resolve-approved-pins.sh` — validates the registry and, optionally,
+  a request deed. Refuses (exit 10, JSON reason, nothing written) when the
+  registry is malformed, unapproved, expired, future-dated, pins anything
+  other than exactly the spine and standards at full 40-hex commits, or the
+  request names another spine or a stale/unknown commit. A request may pin
+  the approved commit or the literal `CURRENT`, which resolution rewrites to
+  the approved pin; that is the only edit, and the deed clauses remain the
+  spine's own. Emits a provenance receipt (`scaffoldia/pin-resolution-receipt/1`)
+  recording approver, expiry, both pins and SHA-256 hashes of the registry,
+  the request and the resolved request.
+* `scripts/creation-hook.sh` — the creation-time entry point: resolve first
+  (fail closed), then compose with the existing engine, then leave
+  `<target>.pin-receipt.json` beside `<target>.plan.json` and
+  `<target>.receipt.json`. The generated deed records the approved pin, so
+  replay and mint-drift checks are unchanged.
+* `tests/resolver_test.sh` — refusal and resolution assertions; bash and jq
+  only, no network and no spine checkout.
+
+[source,bash]
+----
+bash tests/resolver_test.sh
+scripts/creation-hook.sh --request my-tool.deed \
+    --spine https://github.com/hyperpolymath/rsr-template-repo \
+    --out ../my-tool
+----
+
+== Coordination with the RSR first-run mint hook
+
+Two creation paths exist and must not both instantiate one repository:
+
+. *Scaffoldia path (preferred for new repositories):* the creation hook
+  resolves approved pins and composes; the spine's own mint runs inside
+  composition. No template copy is made.
+. *Template-copy path (fallback):* a repository created from the GitHub
+  template carries uninstantiated placeholders; the rsr-template-repo
+  first-run mint hook instantiates it in place. That hook is separate work
+  in the spine and is not duplicated here.
+
+A repository that already carries a pin-resolution receipt, or whose deed
+provenance names an approved pin, must not be re-minted by the fallback hook.
+
+== Remaining slices to operational
+
+. *Approval workflow:* who may approve pins, where the approval is recorded
+  and reviewed (a pull request changing `config/approved-pins.json` is the
+  obvious vehicle), and the expiry cadence. Slice 1 ships unapproved on
+  purpose; approving the candidate pins is an operator decision.
+. *Forge setup:* operator-approved remote creation, CI-gate profile,
+  CodeQL default-versus-advanced choice, rulesets and settings. Nothing in
+  slice 1 contacts a forge or changes settings.
+. *CI:* run `tests/resolver_test.sh` and `just compose-test` in CI; clear
+  the P0 review/CI debt tracked in the roadmap.
+. *Retrofit:* drift detection against the approved pins and retrofit pull
+  requests for existing repositories, once composition from approved pins is
+  routine.
