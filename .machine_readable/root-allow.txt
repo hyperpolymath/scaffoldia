@@ -51,6 +51,7 @@ docs/                      # onboarding/, status/, governance/, ...
 docs-template/             # template-only: scaffolding docs copied into new repos
 machine-readable-design/   # template-only: design rationale for .machine_readable/ layout
 session/                   # dispatch.sh, custom-checks.k9, local-hooks.sh
+config/                    # approved-pin registry (config/approved-pins.json) and archetype rulesets; public config API read by scripts/resolve-approved-pins.sh and scripts/creation-hook.sh, so the path is preserved rather than moved
 
 # Source / test / artifact trees (project-specific but conventional)
 src/
