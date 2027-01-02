@@ -1,7 +1,5 @@
 # This workflow is managed by gh actions-lock.
 # SPDX-License-Identifier: MPL-2.0
-# This workflow is managed by gh actions-lock.
-# This workflow is managed by gh actions-lock.
 name: CodeQL Security Analysis
 on:
   push:
@@ -17,23 +15,31 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       security-events: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          # Default to `actions` — scaffolded repos rarely have JS/TS
-          # source; `javascript-typescript` produced "no source files"
-          # failures on every CodeQL run. The `actions` extractor scans
-          # workflow files which every repo has. Override per-repo if
-          # the scaffolded project actually contains JS/TS code.
-          # Per hypatia rule `codeql_language_matrix_mismatch`.
+          # Suitable languages only, for THIS repository: it contains
+          # Rust source (src/kernel) and workflow files, and no JS/TS,
+          # Python, C/C++, Java, C#, Ruby or Go source. Do not copy this
+          # matrix into a scaffolded repository: a copied matrix is the
+          # hypatia `codeql_language_matrix_mismatch` failure mode.
+          # Scaffolded repositories use the detect-gated caller in
+          # proven-cicd-and-workflows (templates/codeql-caller.yml),
+          # which analyses only suitable languages actually present
+          # and skips cleanly when there are none.
           - language: actions
+            build-mode: none
+          - language: rust
             build-mode: none
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
       - name: Initialize CodeQL
         uses: github/codeql-action/init@v4.39.7
         with:
