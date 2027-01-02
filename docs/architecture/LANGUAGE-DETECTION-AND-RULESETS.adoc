@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: CC-BY-SA-4.0
+// Copyright (c) 2026 Jonathan D.A. Jewell (hyperpolymath) <j.d.a.jewell@open.ac.uk>
+= Language auto-detection and archetype rulesets
+:toc:
+
+== Language auto-detection
+
+`scripts/detect-language.sh --dir DIR [--intent LANGUAGE]` figures out a
+project's language from evidence and selects the archetype and language
+overlay that fit it:
+
+. *Manifests first* (root and one level down): `Project.toml` → Julia,
+  `Cargo.toml` → Rust, `*.ipkg` → Idris 2, `*.agda-lib` → Agda,
+  `lakefile.*`/`lean-toolchain` → Lean, `_CoqProject` → Coq,
+  `mix.exs` → Elixir, `gleam.toml`, `build.zig`, `*.cabal`, `dune-project`,
+  `rebar.config`, and peers.
+. *Extensions second*, counted with `.git`/vendor/build trees excluded;
+  documentation extensions are capped so docs never outvote code.
+. *Archetype selection:* Julia → `julia-library`, Rust → `rust-cli`,
+  docs-only → `docs`, proof languages (Idris 2, Agda, Lean, Coq, ATS2) →
+  `proof-project`. A recognised language with no spine archetype yet is
+  refused unless `--allow-overlay-only` is explicit.
+
+Fail closed (exit 10, JSON reason, nothing written): empty directory with
+no `--intent` (a future language cannot be inferred — declare it),
+manifests for two languages, extension evidence with no clear winner,
+unknown evidence, or `--intent` contradicting a manifest.
+
+The creation hook runs detection first when given `--detect-dir` and/or
+`--intent`, refuses when the detected archetype differs from the request
+deed's, and writes `<target>.detection.json` plus the derived ruleset
+beside the target.
+
+== Archetype rulesets: derived required checks
+
+`config/archetype-rulesets.json` is the canonical archetype → gates map.
+`scripts/derive-required-checks.sh --archetype A [--language L]` derives,
+never hand-maintains per repository:
+
+* `required_checks` — base gates (`CI / gate`, `proven / verdict`) plus
+  the archetype's own checks; these become the ruleset's
+  `required_status_checks` (strict, no bypass actors, deletion and
+  non-fast-forward blocked, review threads must resolve).
+* `release_requires` — the checks that must have passed on the exact
+  release SHA before a release is authorised.
+* `ruleset` — a forge ruleset payload with the derived checks filled in.
+
+=== Proof projects
+
+A `proof-project` must name its language, and every proof language maps
+to a proof checker (`idris2 --check`, `agda --safe`, `lake build`,
+`coqc`, `patsopt --typecheck`). The `proof / checker` check is in both
+`required_checks` (merge gate) and `release_requires` (release
+authorisation gate). Derivation refuses — fail closed — a proof project
+with no language, no checker mapping, or a derivation that lost the
+proof gate. There is no warning-only path: missing checker means not
+authorised to merge or release.
+
+`scripts/verify-ruleset.sh --archetype A --language L --actual FILE`
+checks an exported forge ruleset against the derived checks, read-only:
+missing required checks, bypass actors, or a merely disabled ruleset all
+refuse.
+
+== Operator-approved settings packet (not applied here)
+
+Generating and verifying config changes no settings. Applying a derived
+ruleset to a repository is an operator-approved step, per repository,
+after the proof-checker workflow exists there and reports the exact
+`proof / checker` context:
+
+[source,bash]
+----
+# 1. Derive (example: proof project, Idris 2)
+scripts/derive-required-checks.sh --archetype proof-project \
+    --language idris2 | jq '.ruleset' > ruleset.json
+
+# 2. Operator applies it (settings change — operator only, exact repo)
+gh api --method POST repos/OWNER/REPO/rulesets --input ruleset.json
+
+# 3. Read back and verify against the derivation
+gh api repos/OWNER/REPO/rulesets > actual.json   # then per-ruleset detail
+scripts/verify-ruleset.sh --archetype proof-project \
+    --language idris2 --actual actual-detail.json
+----
+
+Until step 2 is done and step 3 verifies, the repository is *not*
+proof-gated, whatever its archetype says. Release authorisation
+additionally requires the `release_requires` checks green on the exact
+release SHA; a green branch head is not a substitute.
+
+== Tests
+
+[source,bash]
+----
+bash tests/detect_language_test.sh      # 12 assertions
+bash tests/archetype_rulesets_test.sh   # 13 assertions
+----
+
+Bash and jq only; no network, no forge contact, no settings.
